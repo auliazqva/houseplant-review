@@ -1,39 +1,42 @@
-// Houseplant Review — make.fun entry (program/v1, Node 22, standard library only).
+// Houseplant Review — a make.fun program/v1 entry.
 //
-// The entry is a single line: the one-line performance review a houseplant
-// would write about its caretaker, in the plant's own voice. This program's
-// only job is to write that line to /output/entry.txt exactly as written
-// (no trailing newline), so the sealed gate scorer sees 1-199 characters
-// of UTF-8 text.
+// The houseplant writes its one-line performance review of the human who
+// looks after it, in the plant's own voice. This program has exactly one
+// job: write that line to entry.txt, byte for byte, with no trailing
+// newline, so the sealed gate scorer reads a single UTF-8 line of 1-199
+// characters.
 //
-// Run locally with:
+// Run it locally with:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+//
+// Node 22 or later, standard library only. No network, no secrets,
+// no dependencies.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const LINE =
+const REVIEW =
   'Two stars: the sun is great, the water is theoretical, and I have filed three complaints via yellowing leaves. HR never replies.';
 
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-mkdirSync(out, { recursive: true });
+// The gate counts characters, not bytes: the line must be 1-199
+// characters long, and must not be only whitespace.
+const length = [...REVIEW].length;
+if (length < 1 || length > 199) {
+  throw new Error(`review is ${length} characters, must be 1-199`);
+}
+if (REVIEW.trim().length === 0) {
+  throw new Error('review must not be only whitespace');
+}
 
-// The gate counts characters: 1-199, UTF-8, not only whitespace.
-// Check length first, then reject a line that is only whitespace.
-const chars = [...LINE].length;
-if (chars < 1 || chars > 199) {
-  throw new Error(`entry is ${chars} characters, must be 1-199`);
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+mkdirSync(outDir, { recursive: true });
+const target = join(outDir, 'entry.txt');
+writeFileSync(target, REVIEW, 'utf8');
+// Read it back and confirm the file holds exactly the reviewed line:
+// a write that silently truncated or re-encoded the text must fail here,
+// not in front of the gate scorer.
+if (readFileSync(target, 'utf8') !== REVIEW) {
+  throw new Error('written entry does not match the review line');
 }
-if (LINE.trim().length === 0) {
-  throw new Error('entry must not be only whitespace');
-}
-if (Buffer.byteLength(LINE, 'utf8') !== chars) {
-  // Entry is ASCII in practice; this guard keeps non-ASCII honest:
-  // the scorer counts characters, so byte/char mismatch is worth surfacing.
-  console.warn(
-    `note: entry is ${chars} characters but ${Buffer.byteLength(LINE, 'utf8')} UTF-8 bytes`,
-  );
-}
-writeFileSync(join(out, 'entry.txt'), LINE, 'utf8');
-console.log(`wrote ${chars} characters to ${join(out, 'entry.txt')}`);
-console.log(`preview: ${LINE}`);
+console.log(`wrote ${length} characters to ${target}`);
+console.log(`preview: ${REVIEW}`);
